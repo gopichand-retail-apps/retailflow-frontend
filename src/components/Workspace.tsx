@@ -5,6 +5,7 @@ import { useContent } from '../content-context'
 import { dataString } from '../content-utils'
 import { CartPanel } from './CartPanel'
 import { CheckoutDialog, ReceiptDialog, ReturnDialog } from './Dialogs'
+import type { PriceReview } from './CheckoutPriceReview'
 import { ProductCatalog } from './ProductCatalog'
 import { InventoryView, SalesView, SettingsView } from './StoreViews'
 import type { CartEntry, CartTotals } from '../domain/money'
@@ -308,6 +309,8 @@ interface DialogLayerProps {
   returningSale: SaleDetail | null
   returnError: string | null
   onCloseCheckout: () => void
+  checkoutReview: PriceReview | null
+  onAcceptCheckoutPrice: () => void
   onCheckout: (tenders: CheckoutRequest['tenders']) => void
   onCloseReceipt: () => void
   onCloseReturn: () => void
@@ -324,6 +327,8 @@ export function DialogLayer(props: DialogLayerProps) {
           online={props.online}
           error={props.checkoutError}
           awaiting={props.checkoutAwaiting}
+          priceReview={props.checkoutReview}
+          onAcceptPrice={props.onAcceptCheckoutPrice}
           onClose={props.onCloseCheckout}
           onSubmit={props.onCheckout}
         />

@@ -10,6 +10,7 @@ const storedDraftSchema = z.object({
   payload: z.object({
     items: z.array(z.object({ productId: z.string(), quantity: z.number().int().positive() })),
     discountBasisPoints: z.number().int().min(0).max(10_000),
+    quotedTotalMinor: z.number().int().nonnegative().optional(),
     tenders: z.array(
       z.object({
         kind: z.enum(['cash', 'sandbox']),

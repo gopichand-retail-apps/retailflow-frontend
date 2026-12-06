@@ -148,6 +148,12 @@ The active model is [public/retailflow-model.json](../public/retailflow-model.js
 
 #### Checkout
 
+The tender dialog sends the total it displays. A stale total opens a review
+within the dialog with one polite status announcement and focus on the first
+changed line. Accepting the updated total returns the cashier to tender
+confirmation with the revised amount. The new payload gets a new intent key
+at confirmation. A cash draft preserves its original quoted total and key.
+
 Precondition: a synthetic cashier or elevated store role has a valid local
 session, and the catalog is available. The UI builds a cart and preview; the
 API recalculates the total from stored prices and demo tax settings.
@@ -193,7 +199,10 @@ result, and sign-out each discard the key. Each HTTP attempt still sends its own
 Precondition: the user is a supervisor or store administrator and the sale is
 visible to that user's store. The API locks the sale row, verifies remaining
 returnable quantities, computes the refund from the original sale lines, and
-commits return lines, stock restoration, sale status, and audit event together.
+commits return lines, sellable-stock restoration, sale status, and audit together.
+The return dialog defaults each line to hold for a damaged reason and to
+restock for other reasons. Supervisors can override each line. The sale
+detail shows the dispositions returned by the API.
 An over-return is rejected with `409 RETURN_QUANTITY_EXCEEDED`; idempotency and
 transaction serialization prevent a concurrent duplicate from restoring stock
 twice.

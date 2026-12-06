@@ -72,6 +72,10 @@ a sale until the server confirms it, and the sync reuses the draft's original
   after a network failure or server error reuses it and shows "awaiting
   confirmation"; changing the basket or the return, cancelling, or signing out
   discards it. Keys for online writes are kept in memory only.
+- If checkout prices change, the cashier reviews the server quote, accepts the
+  revised total, and confirms the tender separately with a new key.
+- Supervisors choose a disposition for each returned line. Only **Back to stock**
+  restores sellable units. The receipt detail shows the saved choice.
 
 Drafts are browser `localStorage` on a shared device, not a security boundary.
 The API independently refuses to replay a key for a different store or operator.

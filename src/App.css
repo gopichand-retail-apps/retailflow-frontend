@@ -289,6 +289,11 @@ tbody tr:hover, tbody tr.is-selected { background: #f4f7f0; }
 .return-line small { color: #8f9a91; font-size: 9px; }
 .return-line input { width: 57px; min-height: 32px; padding: 0 6px; border: 1px solid #dfe5dc; border-radius: 4px; color: #425448; background: #fff; text-align: center; font-size: 10px; }
 .return-line input:disabled { opacity: .5; }
+.quote-review { margin-top: 14px; color: #425448; font-size: 12px; }
+.quote-review ul { display: grid; gap: 8px; padding-left: 20px; }
+.quote-review li:focus { outline: 2px solid currentColor; outline-offset: 2px; }
+.quote-review dl div { display: flex; justify-content: space-between; gap: 12px; }
+.quote-review dd { margin: 0; font-weight: 700; }
 
 .main-footer { min-height: 38px; padding: 8px 30px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #859087; font-size: 9px; }
 .main-footer span:first-child { display: inline-flex; align-items: center; gap: 5px; }

@@ -189,6 +189,7 @@ describe('RetailFlow app workflows', () => {
         {
           items: [{ productId: product.id, quantity: 1 }],
           discountBasisPoints: 0,
+          quotedTotalMinor: 1992,
           tenders: [{ kind: 'cash', amountMinor: 1992 }],
         },
         expect.any(String),

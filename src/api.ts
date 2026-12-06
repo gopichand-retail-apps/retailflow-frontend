@@ -137,6 +137,22 @@ const returnResponseSchema = z.object({
 })
 const settingsResponseSchema = z.object({ settings: storeSettingsSchema })
 const adjustmentResponseSchema = z.object({ stockQuantity: z.number().int() })
+const minorAmount = z.number().int().nonnegative()
+const quoteTotals = {
+  subtotalMinor: minorAmount,
+  discountMinor: minorAmount,
+  taxMinor: minorAmount,
+  totalMinor: minorAmount,
+}
+const priceChangedSchema = z.object({
+  code: z.literal('PRICE_CHANGED'),
+  quote: z.object({
+    ...quoteTotals,
+    lines: z
+      .array(z.object({ ...quoteTotals, unitPriceMinor: minorAmount, quantity: z.number().int().positive() }))
+      .min(1),
+  }),
+})
 
 export type DemoUser = z.infer<typeof userSchema>
 export type DemoRole = DemoUser['role']
@@ -148,8 +164,11 @@ export type StoreSettings = z.infer<typeof storeSettingsSchema>
 export type CheckoutRequest = {
   items: Array<{ productId: string; quantity: number }>
   discountBasisPoints: number
+  quotedTotalMinor?: number
   tenders: Array<{ kind: 'cash' | 'sandbox'; amountMinor: number }>
 }
+
+export type CheckoutQuote = z.infer<typeof priceChangedSchema>['quote']
 export type ReturnDisposition = z.infer<typeof returnDispositionSchema>
 export type ReturnRequest = {
   items: Array<{ saleLineId: string; quantity: number; disposition?: ReturnDisposition }>
@@ -170,6 +189,15 @@ export class ApiFailure extends Error {
   }
 }
 
+export class CheckoutPriceChanged extends ApiFailure {
+  readonly quote: CheckoutQuote
+
+  constructor(quote: CheckoutQuote) {
+    super('PRICE_CHANGED', 409)
+    this.quote = quote
+  }
+}
+
 async function request<T extends z.ZodType>(path: string, schema: T, init: RequestInit = {}): Promise<z.output<T>> {
   const headers = new Headers(init.headers)
   headers.set('X-Request-ID', crypto.randomUUID())
@@ -179,6 +207,10 @@ async function request<T extends z.ZodType>(path: string, schema: T, init: Reque
   const payload: unknown = await response.json().catch(() => undefined)
 
   if (!response.ok) {
+    if (response.status === 409) {
+      const revised = priceChangedSchema.safeParse(payload)
+      if (revised.success) throw new CheckoutPriceChanged(revised.data.quote)
+    }
     const parsedError = apiErrorSchema.safeParse(payload)
     const details = parsedError.success ? parsedError.data.error : null
     throw new ApiFailure(details?.code ?? 'REQUEST_FAILED', response.status, details?.traceId)

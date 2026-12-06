@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { LoaderCircle, Boxes, Receipt, Settings, ShoppingBag } from 'lucide-react'
 import {
   api,
+  CheckoutPriceChanged,
   type CheckoutRequest,
   type DemoRole,
   type Overview,
@@ -24,6 +25,7 @@ import {
   type ViewId,
 } from './components/Workspace'
 import { ReviewDraftsPanel } from './components/ReviewDrafts'
+import type { PriceReview } from './components/CheckoutPriceReview'
 import { calculateCartTotals, formatMoney, type CartEntry } from './domain/money'
 import { EMPTY_OVERVIEW } from './domain/overview'
 import { errorMessage } from './error-message'
@@ -50,6 +52,11 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
+  const [checkoutPrice, setCheckoutPrice] = useState<{
+    basket: string
+    review: PriceReview
+    accepted: boolean
+  } | null>(null)
   const [returningSale, setReturningSale] = useState<SaleDetail | null>(null)
   const [returnError, setReturnError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -86,6 +93,9 @@ export default function App() {
     cartEntries.map(({ product, quantity }) => [product.id, quantity]),
     discountBasisPoints,
   ])
+  const currentPrice = checkoutPrice?.basket === basketFingerprint ? checkoutPrice : null
+  const acceptedQuote = currentPrice?.accepted ? currentPrice.review.quote : null
+  const checkoutTotalMinor = acceptedQuote?.totalMinor ?? totals.totalMinor
 
   // A changed basket is a new intent: drop any unconfirmed checkout key and its awaiting state.
   useEffect(() => discardCheckoutIntent(), [basketFingerprint, discardCheckoutIntent])
@@ -142,6 +152,7 @@ export default function App() {
       // Unconfirmed keys belong to this operator's session. Saved drafts stay with their owner.
       checkoutIntent.discard()
       returnIntent.discard()
+      setCheckoutPrice(null)
       setUser(null)
       setBasket({})
       setSelectedSale(null)
@@ -150,6 +161,7 @@ export default function App() {
   }
 
   function addProduct(product: Product): void {
+    setCheckoutPrice(null)
     setBasket((current) => ({
       ...current,
       [product.id]: Math.min(product.stockQuantity, (current[product.id] ?? 0) + 1),
@@ -174,6 +186,7 @@ export default function App() {
   }
 
   function changeQuantity(productId: string, quantity: number): void {
+    setCheckoutPrice(null)
     setBasket((current) => {
       const next = { ...current }
       if (quantity <= 0) delete next[productId]
@@ -183,12 +196,13 @@ export default function App() {
   }
 
   async function completeCheckout(tenders: CheckoutRequest['tenders']): Promise<void> {
-    if (!user) return
+    if (!user || (currentPrice && !currentPrice.accepted)) return
     setBusy(true)
     setCheckoutError(null)
     const payload: CheckoutRequest = {
       items: cartEntries.map(({ product, quantity }) => ({ productId: product.id, quantity })),
       discountBasisPoints,
+      quotedTotalMinor: checkoutTotalMinor,
       tenders,
     }
     // Created when the cashier confirms; reused for every retry of this exact payload.
@@ -199,6 +213,7 @@ export default function App() {
       }
       const result = await api.createSale(payload, idempotencyKey)
       checkoutIntent.discard()
+      setCheckoutPrice(null)
       setSales((current) => [result.sale, ...current.filter((sale) => sale.id !== result.sale.id)])
       setOverview((current) => ({
         ...current,
@@ -215,10 +230,37 @@ export default function App() {
       setRefreshVersion((version) => version + 1)
     } catch (error) {
       const cashTender = tenders.every((tender) => tender.kind === 'cash')
-      if (cashTender && (!navigator.onLine || error instanceof TypeError)) {
+      if (
+        error instanceof CheckoutPriceChanged &&
+        error.quote.lines.length === cartEntries.length &&
+        error.quote.lines.every((line, index) => line.quantity === cartEntries[index].quantity)
+      ) {
+        checkoutIntent.failed(error)
+        setCheckoutPrice({
+          basket: basketFingerprint,
+          accepted: false,
+          review: {
+            quote: error.quote,
+            previousTotal: checkoutTotalMinor,
+            lines: cartEntries.map((entry, index) => {
+              const previous =
+                acceptedQuote?.lines[index] ?? calculateCartTotals([entry], discountBasisPoints, taxBasisPoints)
+              const previousUnitPrice = acceptedQuote?.lines[index].unitPriceMinor ?? entry.product.unitPriceMinor
+              const revised = error.quote.lines[index]
+              return {
+                productId: entry.product.id,
+                name: dataStringAt(model, 'productLabels', entry.product.sku, 'name'),
+                previousTotal: previous.totalMinor,
+                changed: previousUnitPrice !== revised.unitPriceMinor || previous.totalMinor !== revised.totalMinor,
+              }
+            }),
+          },
+        })
+      } else if (cashTender && (!navigator.onLine || error instanceof TypeError)) {
         // The key moves into the draft, which is bound to this operator and store.
         drafts.save({ idempotencyKey, createdAt: new Date().toISOString(), payload })
         checkoutIntent.discard()
+        setCheckoutPrice(null)
         setBasket({})
         setDiscountBasisPoints(0)
         setCheckoutOpen(false)
@@ -360,7 +402,10 @@ export default function App() {
           onAdd={addProduct}
           onScan={scanProduct}
           onQuantityChange={changeQuantity}
-          onDiscountChange={setDiscountBasisPoints}
+          onDiscountChange={(discount) => {
+            setCheckoutPrice(null)
+            setDiscountBasisPoints(discount)
+          }}
           onCheckout={() => {
             setCheckoutError(null)
             setCheckoutOpen(true)
@@ -382,11 +427,17 @@ export default function App() {
         returnAwaiting={returnIntent.awaiting}
         busy={busy}
         online={online}
-        totalMinor={totals.totalMinor}
+        totalMinor={checkoutTotalMinor}
+        checkoutReview={currentPrice?.accepted === false ? currentPrice.review : null}
+        onAcceptCheckoutPrice={() => setCheckoutPrice((price) => price && { ...price, accepted: true })}
         receipt={receipt}
         returningSale={returningSale}
         returnError={returnError}
-        onCloseCheckout={() => setCheckoutOpen(false)}
+        onCloseCheckout={() => {
+          if (busy) return
+          if (currentPrice?.accepted === false) setCheckoutPrice(null)
+          setCheckoutOpen(false)
+        }}
         onCheckout={(tenders) => void completeCheckout(tenders)}
         onCloseReceipt={() => setReceipt(null)}
         onCloseReturn={closeReturn}
