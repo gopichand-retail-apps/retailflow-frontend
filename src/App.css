@@ -294,6 +294,8 @@ tbody tr:hover, tbody tr.is-selected { background: #f4f7f0; }
 .quote-review li:focus { outline: 2px solid currentColor; outline-offset: 2px; }
 .quote-review dl div { display: flex; justify-content: space-between; gap: 12px; }
 .quote-review dd { margin: 0; font-weight: 700; }
+.content-model-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 16px; background: #fff1e9; color: #633a27; font-size: 13px; }
+.content-model-notice p { margin: 0; }
 
 .main-footer { min-height: 38px; padding: 8px 30px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: #859087; font-size: 9px; }
 .main-footer span:first-child { display: inline-flex; align-items: center; gap: 5px; }

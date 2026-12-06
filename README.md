@@ -80,6 +80,10 @@ a sale until the server confirms it, and the sync reuses the draft's original
 Drafts are browser `localStorage` on a shared device, not a security boundary.
 The API independently refuses to replay a key for a different store or operator.
 
+If the register cannot load a valid content model, it uses the bundled copy
+and shows a **Retry** button. A successful retry updates the visible content
+and page metadata while keeping the register open.
+
 ## Checks
 
 ```sh

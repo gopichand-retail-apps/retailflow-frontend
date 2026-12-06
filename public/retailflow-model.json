@@ -5,6 +5,9 @@
   "messages": {
     "meta.title": "RetailFlow | Point of sale",
     "meta.description": "Synthetic retail point-of-sale and inventory workflow.",
+    "content.fallback": "Using the bundled register content.",
+    "content.retry": "Retry",
+    "content.retrying": "Retrying…",
     "brand.name": "RetailFlow",
     "brand.store": "Field & Found",
     "brand.storeLocation": "San Francisco · Store 01",
