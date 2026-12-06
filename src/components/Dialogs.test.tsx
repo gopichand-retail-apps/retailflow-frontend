@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SaleDetail } from '../api'
 import { renderWithRetailContent, stubNativeDialogs, stubRetailContentModel } from '../test-utils'
-import { CheckoutDialog, ReceiptDialog, ReturnDialog } from './Dialogs'
+import { ReceiptDialog, ReturnDialog } from './Dialogs'
+import { CheckoutDialog } from './CheckoutDialog'
 
 const sale: SaleDetail = {
   id: 'sale-demo-01',

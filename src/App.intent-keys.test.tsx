@@ -1,7 +1,7 @@
 import userEvent from '@testing-library/user-event'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiFailure } from './api'
+import { api, ApiFailure, CheckoutPriceChanged, type CheckoutQuote } from './api'
 import { keysSent, openTender, prepareHarness, resetHarness, sale, signIn, switchTo } from './app-test-harness'
 describe('one stable key per confirmed checkout and return intent', () => {
   beforeEach(prepareHarness)
@@ -44,6 +44,36 @@ describe('one stable key per confirmed checkout and return intent', () => {
     await waitFor(() => expect(api.createSale).toHaveBeenCalledTimes(2))
     const keys = keysSent(vi.mocked(api.createSale) as never)
     expect(keys[1]).not.toBe(keys[0])
+  })
+
+  it('bases a second checkout review on the previously accepted quote and keeps the tender type', async () => {
+    function quote(unitPriceMinor: number, taxMinor: number): CheckoutQuote {
+      const totals = {
+        subtotalMinor: unitPriceMinor,
+        discountMinor: 0,
+        taxMinor,
+        totalMinor: unitPriceMinor + taxMinor,
+      }
+      return { ...totals, lines: [{ ...totals, unitPriceMinor, quantity: 1 }] }
+    }
+    vi.mocked(api.createSale)
+      .mockRejectedValueOnce(new CheckoutPriceChanged(quote(2000, 165)))
+      .mockRejectedValueOnce(new CheckoutPriceChanged(quote(2100, 173)))
+    const user = await signIn('cashier')
+    await openTender(user)
+    await user.selectOptions(screen.getByLabelText('Tender method'), 'sandbox')
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }))
+    await user.click(await screen.findByRole('button', { name: 'Accept updated total' }))
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }))
+    await screen.findByText(/\$21\.65 → \$22\.73/)
+    expect(vi.mocked(api.createSale).mock.calls.map(([payload]) => payload)).toMatchObject([
+      { quotedTotalMinor: 1992, tenders: [{ kind: 'sandbox', amountMinor: 1992 }] },
+      { quotedTotalMinor: 2165, tenders: [{ kind: 'sandbox', amountMinor: 2165 }] },
+    ])
+    const keys = vi.mocked(api.createSale).mock.calls.map((call) => call[1])
+    expect(keys[1]).not.toBe(keys[0])
+    await user.click(screen.getByRole('button', { name: 'Back to basket' }))
+    expect(screen.queryByRole('dialog', { name: 'Choose tender' })).toBeNull()
   })
 
   it('discards the checkout key after a confirmed sale', async () => {

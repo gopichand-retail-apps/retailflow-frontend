@@ -79,6 +79,8 @@ test('a return confirmed after an unclear reply is recorded once with one key', 
   await page.getByRole('button', { name: receiptNumber, exact: true }).click()
   await page.getByRole('button', { name: 'Record return', exact: true }).click()
   await page.getByRole('spinbutton', { name: 'Quantity of Daybreak Coffee Beans to return' }).fill('1')
+  await page.getByLabel('Reason', { exact: true }).selectOption('damaged')
+  await expect(page.getByRole('combobox', { name: 'Disposition for Daybreak Coffee Beans' })).toHaveValue('damaged')
 
   // First attempt: the server records the return, then the register sees a 503.
   const keys: string[] = []
@@ -92,6 +94,7 @@ test('a return confirmed after an unclear reply is recorded once with one key', 
   await expect(page.getByText(/could not confirm whether this return was recorded/)).toBeVisible()
   await page.getByRole('button', { name: 'Confirm return status' }).click()
   await expect(page.getByText('Simulated refund $19.92 recorded.')).toBeVisible()
+  await expect(page.getByText('1 × Daybreak Coffee Beans · Damaged, hold')).toBeVisible()
 
   expect(keys).toHaveLength(2)
   expect(keys[1]).toBe(keys[0])

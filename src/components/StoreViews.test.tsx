@@ -151,6 +151,7 @@ describe('RetailFlow store views', () => {
           reason: 'damaged',
           refundMinor: 1992,
           createdAt: '2026-10-30T12:15:00.000Z',
+          items: [{ saleLineId: 'sale-line-01', quantity: 1, disposition: 'damaged' }],
         },
       ],
     }
@@ -167,6 +168,7 @@ describe('RetailFlow store views', () => {
     await screen.findByRole('heading', { name: 'Sales & returns' })
     expect(screen.getByText(/Sandbox tender/)).toBeTruthy()
     expect(screen.getByText(/Damaged item/)).toBeTruthy()
+    expect(screen.getByText(/Daybreak Coffee Beans · Damaged, hold/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Record return' })).toBeNull()
   })
 

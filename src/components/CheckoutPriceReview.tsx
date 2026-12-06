@@ -1,12 +1,6 @@
 import { useEffect, useRef } from 'react'
-import type { CheckoutQuote } from '../api'
 import { useContent } from '../content-context'
-
-export type PriceReview = {
-  previousTotal: number
-  quote: CheckoutQuote
-  lines: Array<{ productId: string; name: string; previousTotal: number; changed: boolean }>
-}
+import type { PriceReview } from '../use-checkout-price'
 
 export function CheckoutPriceReview({
   review,

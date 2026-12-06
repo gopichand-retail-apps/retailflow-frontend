@@ -267,7 +267,7 @@ implemented.
 
 ## 8. Security, privacy, and egress
 
-Current release limitation: **Demo-role login is disabled by NODE_ENV=production. Production identity, store isolation, recovery, and hosting remain open. The baseline has formatting and Windows path-test failures.**
+Demo-role login is disabled by `NODE_ENV=production`. Production identity, broader store isolation verification, recovery, and hosting remain open.
 
 Draft ownership in the browser is a usability control on a shared register, not
 an authorization boundary: `localStorage` is readable by anyone using the device.
@@ -320,9 +320,11 @@ The two Git repositories remain separate. Each owns one maintained README and th
 | Capability                      | Acceptance                                                        | Owner/path                         | Current status                                                | Evidence                               | Risk                                                                                                                                                                                     |
 | ------------------------------- | ----------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Repository-local architecture   | Guide available in this checkout and linked from README           | docs/architecture.md; README.md    | Documented and validated                                      | File, link, and diagram checks         | Keep documentation consistent with source changes                                                                                                                                        |
-| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api.ts and source map          | Implemented; application verification limits are listed below | Current source and existing app design | Demo-role login is disabled by NODE_ENV=production. Production identity, store isolation, recovery, and hosting remain open. The baseline has formatting and Windows path-test failures. |
+| UI composition and API boundary | Preserve existing workflows and failure states                    | src/api.ts and source map          | Implemented; application verification limits are listed below | Current source and existing app design | Production identity and hosting remain open. |
 | POS-02 draft and key ownership | A second operator cannot see or submit another operator's draft; the owner's retry returns the same receipt; one key per confirmed checkout and return | src/use-draft-queue.ts; src/use-write-intent.ts; src/domain/pending-queue.ts | Implemented on `feature/pos-02-draft-and-return-keys` | Vitest App.drafts/App.intent-keys tests; e2e/draft-ownership.spec.ts in both data modes | Browser storage is not a security boundary; no abandoned-draft policy yet |
 | Content model recovery | A failed or invalid no-store response leaves the register usable and Retry replaces the bundled copy | src/content.tsx; public/retailflow-model.json | Implemented | content.test.tsx; e2e/content-recovery.spec.ts | Bundled copy updates with the frontend build |
+| Checkout price review | Review a revised quote and confirm tender with the accepted amount and a new key | src/use-checkout-price.ts; src/components/CheckoutDialog.tsx | Implemented | e2e/price-review.spec.ts; App.intent-keys.test.tsx | A draft with a stale price remains pending for operator review |
+| Return disposition | A supervisor can choose the physical disposition and see it in the receipt detail | src/components/Dialogs.tsx; src/components/StoreViews.tsx | Implemented | Dialogs.test.tsx; StoreViews.test.tsx; e2e/draft-ownership.spec.ts | The supervisor handles physical segregation |
 | Public deployment               | Verified identity, data durability, recovery, and hosted behavior | Existing deployment/API boundaries | Needs separate hardening/verification                         | No new hosted evidence                 | Local checks do not establish production readiness                                                                                                                                       |
 
 ## 13. Dated verification and limitations
@@ -335,7 +337,7 @@ Last documentation review: **2026-11-09**. The checks below distinguish document
 - Repository-local guide, README link, source-path references, section/contents anchors, and Mermaid syntax: passed documentation validation.
 - New application tests/builds, coverage, dependency audits, browser/device accessibility/performance, hosted CI, and Vercel deployment: **not rerun for the documentation updates**.
 - Frontend production builds passed on 2026-11-09 with Node 24.15.0. Build success does not establish that all application quality gates pass.
-- Outstanding baseline limit: Demo-role login is disabled by NODE_ENV=production. Production identity, store isolation, recovery, and hosting remain open. The baseline has formatting and Windows path-test failures.
+- Local test-role logins, simulated payments, and browser-local draft recovery remain demo capabilities.
 
 The baseline results below record earlier validation. Re-run the listed commands against the current revision before release.
 
