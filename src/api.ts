@@ -42,6 +42,7 @@ function traceparentForRequest(): string {
 }
 
 const roleSchema = z.enum(['cashier', 'supervisor', 'store_admin'])
+const returnDispositionSchema = z.enum(['restock', 'damaged'])
 const userSchema = z.object({
   id: z.string(),
   storeId: z.string(),
@@ -104,6 +105,15 @@ const saleDetailSchema = saleSummarySchema.extend({
       reason: z.string(),
       refundMinor: z.number().int(),
       createdAt: z.string(),
+      items: z
+        .array(
+          z.object({
+            saleLineId: z.string(),
+            quantity: z.number().int().positive(),
+            disposition: returnDispositionSchema,
+          }),
+        )
+        .optional(),
     }),
   ),
 })
@@ -140,8 +150,9 @@ export type CheckoutRequest = {
   discountBasisPoints: number
   tenders: Array<{ kind: 'cash' | 'sandbox'; amountMinor: number }>
 }
+export type ReturnDisposition = z.infer<typeof returnDispositionSchema>
 export type ReturnRequest = {
-  items: Array<{ saleLineId: string; quantity: number }>
+  items: Array<{ saleLineId: string; quantity: number; disposition?: ReturnDisposition }>
   reason: 'customer_request' | 'damaged' | 'other'
 }
 

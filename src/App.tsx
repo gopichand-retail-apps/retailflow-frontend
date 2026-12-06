@@ -6,6 +6,7 @@ import {
   type DemoRole,
   type Overview,
   type Product,
+  type ReturnRequest,
   type SaleDetail,
   type SaleSummary,
 } from './api'
@@ -240,10 +241,7 @@ export default function App() {
     }
   }
 
-  async function recordReturn(
-    items: Array<{ saleLineId: string; quantity: number }>,
-    reason: 'customer_request' | 'damaged' | 'other',
-  ): Promise<void> {
+  async function recordReturn(items: ReturnRequest['items'], reason: ReturnRequest['reason']): Promise<void> {
     if (!returningSale) return
     const saleId = returningSale.id
     setBusy(true)

@@ -96,12 +96,34 @@ describe('RetailFlow dialogs', () => {
     await screen.findByRole('dialog', { name: 'Return items' })
     await user.type(screen.getByRole('spinbutton', { name: 'Quantity of Daybreak Coffee Beans to return' }), '1')
     await user.click(screen.getByRole('button', { name: 'Record simulated refund' }))
-    expect(onSubmit).toHaveBeenCalledWith([{ saleLineId: 'sale-line-01', quantity: 1 }], 'customer_request')
+    expect(onSubmit).toHaveBeenCalledWith(
+      [{ saleLineId: 'sale-line-01', quantity: 1, disposition: 'restock' }],
+      'customer_request',
+    )
 
     cleanup()
     renderWithRetailContent(<ReceiptDialog sale={sale} onClose={vi.fn()} />)
     await screen.findByRole('heading', { name: 'Receipt' })
     expect(screen.getByText('RF-20261030-TEST0001')).toBeTruthy()
+  })
+
+  it('defaults damaged returns to hold and lets the supervisor override the line', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    renderWithRetailContent(
+      <ReturnDialog sale={sale} busy={false} error={null} onClose={vi.fn()} onSubmit={onSubmit} />,
+    )
+    await screen.findByRole('dialog', { name: 'Return items' })
+    await user.selectOptions(screen.getByLabelText('Reason'), 'damaged')
+    const disposition = screen.getByRole('combobox', { name: 'Disposition for Daybreak Coffee Beans' })
+    expect(disposition).toHaveProperty('value', 'damaged')
+    await user.selectOptions(disposition, 'restock')
+    await user.type(screen.getByRole('spinbutton', { name: 'Quantity of Daybreak Coffee Beans to return' }), '1')
+    await user.click(screen.getByRole('button', { name: 'Record simulated refund' }))
+    expect(onSubmit).toHaveBeenCalledWith(
+      [{ saleLineId: 'sale-line-01', quantity: 1, disposition: 'restock' }],
+      'damaged',
+    )
   })
 
   it('validates a split tender before allowing a single tender checkout', async () => {

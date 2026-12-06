@@ -1,5 +1,5 @@
 import { Barcode, Boxes, ChartColumn, Check, Cloud, CloudOff, LogOut, Receipt } from 'lucide-react'
-import type { CheckoutRequest, DemoUser, Overview, Product, SaleDetail, SaleSummary } from '../api'
+import type { CheckoutRequest, DemoUser, Overview, Product, ReturnRequest, SaleDetail, SaleSummary } from '../api'
 import { APP_VERSION } from '../app-version'
 import { useContent } from '../content-context'
 import { dataString } from '../content-utils'
@@ -311,10 +311,7 @@ interface DialogLayerProps {
   onCheckout: (tenders: CheckoutRequest['tenders']) => void
   onCloseReceipt: () => void
   onCloseReturn: () => void
-  onReturn: (
-    items: Array<{ saleLineId: string; quantity: number }>,
-    reason: 'customer_request' | 'damaged' | 'other',
-  ) => void
+  onReturn: (items: ReturnRequest['items'], reason: ReturnRequest['reason']) => void
 }
 
 export function DialogLayer(props: DialogLayerProps) {

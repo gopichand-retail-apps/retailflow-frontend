@@ -211,7 +211,7 @@ describe('RetailFlow app workflows', () => {
     expect(await screen.findByText('Simulated refund $19.92 recorded.')).toBeTruthy()
     expect(api.returnSale).toHaveBeenCalledWith(
       sale.id,
-      { items: [{ saleLineId: 'sale-line-01', quantity: 1 }], reason: 'customer_request' },
+      { items: [{ saleLineId: 'sale-line-01', quantity: 1, disposition: 'restock' }], reason: 'customer_request' },
       expect.any(String),
     )
   })

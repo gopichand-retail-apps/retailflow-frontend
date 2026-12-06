@@ -284,6 +284,7 @@ tbody tr:hover, tbody tr.is-selected { background: #f4f7f0; }
 .return-line-list { max-height: 240px; overflow: auto; border-top: 1px solid #edf0e9; }
 .return-line { min-height: 54px; display: grid; grid-template-columns: 1fr 57px; align-items: center; gap: 10px; border-bottom: 1px solid #edf0e9; }
 .return-line > span { display: grid; gap: 4px; }
+.return-line > select { grid-column: 1 / -1; margin-bottom: 8px; }
 .return-line strong { color: #526157; font-size: 9px; }
 .return-line small { color: #8f9a91; font-size: 9px; }
 .return-line input { width: 57px; min-height: 32px; padding: 0 6px; border: 1px solid #dfe5dc; border-radius: 4px; color: #425448; background: #fff; text-align: center; font-size: 10px; }
