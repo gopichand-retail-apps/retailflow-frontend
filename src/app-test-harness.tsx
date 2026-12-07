@@ -111,7 +111,7 @@ export async function switchTo(user: ReturnType<typeof userEvent.setup>, role: D
 }
 
 export async function openTender(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+  await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
   await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
   await screen.findByRole('dialog', { name: 'Choose tender' })
 }

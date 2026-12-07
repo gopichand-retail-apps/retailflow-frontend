@@ -33,10 +33,15 @@ export function stubNativeDialogs(): void {
   })
 }
 
+// `rerender(ui)` keeps the content provider mounted. The view under test mounts only after the content request
+// resolves, which happens outside act(); a test that types into such a view must first call rerender() so React
+// flushes the view's pending mount effects before the test interacts.
 export function renderWithRetailContent(children: ReactNode) {
-  return render(
+  const withContent = (ui: ReactNode) => (
     <ContentProvider appId="retailflow" modelUrl="/retailflow-model.json">
-      {children}
-    </ContentProvider>,
+      {ui}
+    </ContentProvider>
   )
+  const view = render(withContent(children))
+  return { ...view, rerender: (ui: ReactNode) => view.rerender(withContent(ui)) }
 }

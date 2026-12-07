@@ -177,7 +177,7 @@ describe('RetailFlow app workflows', () => {
 
     await user.click(await screen.findByText('Cashier', { selector: 'strong' }))
     await screen.findByRole('heading', { name: 'Build a basket' })
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     expect(screen.getAllByText('$19.92').length).toBeGreaterThan(0)
 
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
@@ -260,6 +260,8 @@ describe('RetailFlow app workflows', () => {
     renderApp()
     await user.click(await screen.findByText('Cashier', { selector: 'strong' }))
     await screen.findByRole('heading', { name: 'Build a basket' })
+    // The catalog is replaced by a loading state until store data arrives; scan only once it is shown.
+    await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' })
     const search = screen.getByRole('textbox', { name: 'Search or scan products' })
     await user.type(search, 'not-a-barcode')
     await user.keyboard('{Enter}')
@@ -274,7 +276,7 @@ describe('RetailFlow app workflows', () => {
     renderApp()
     await user.click(await screen.findByText('Cashier', { selector: 'strong' }))
     await screen.findByRole('heading', { name: 'Build a basket' })
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await user.click(await screen.findByRole('button', { name: 'Save cash draft' }))
     expect(await screen.findByText('1 offline cash draft')).toBeTruthy()

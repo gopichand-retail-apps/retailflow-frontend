@@ -175,10 +175,14 @@ describe('RetailFlow store views', () => {
   it('validates demo rates and saves valid administrator settings', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
-    renderWithRetailContent(
-      <SettingsView storeName="Field & Found" taxBasisPoints={825} isAdmin busy={false} onSave={onSave} />,
+    const settings = (
+      <SettingsView storeName="Field & Found" taxBasisPoints={825} isAdmin busy={false} onSave={onSave} />
     )
+    const view = renderWithRetailContent(settings)
     await screen.findByRole('heading', { name: 'Settings' })
+    // The view mounted after the async content load, outside act(). Re-committing it inside act() makes React run
+    // its pending mount effect first, so that effect cannot reset the field between clear() and type().
+    view.rerender(settings)
     const rate = screen.getByRole('spinbutton', { name: 'Percentage' })
     await user.clear(rate)
     await user.type(rate, '101')

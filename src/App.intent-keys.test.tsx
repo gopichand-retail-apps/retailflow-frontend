@@ -35,7 +35,7 @@ describe('one stable key per confirmed checkout and return intent', () => {
     await screen.findByText(/could not confirm whether this sale was recorded/)
     await user.click(screen.getByRole('button', { name: 'Back to basket' }))
 
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await screen.findByRole('dialog', { name: 'Choose tender' })
     expect(screen.queryByText(/could not confirm whether this sale was recorded/)).toBeNull()
