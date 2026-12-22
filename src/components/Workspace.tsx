@@ -5,6 +5,7 @@ import { useContent } from '../content-context'
 import { dataString } from '../content-utils'
 import { CartPanel } from './CartPanel'
 import { ReceiptDialog, ReturnDialog } from './Dialogs'
+import { useDialog } from './use-dialog'
 import { CheckoutDialog } from './CheckoutDialog'
 import type { PriceReview } from '../use-checkout-price'
 import { ProductCatalog } from './ProductCatalog'
@@ -346,5 +347,43 @@ export function DialogLayer(props: DialogLayerProps) {
         />
       )}
     </>
+  )
+}
+
+export function UnsavedCheckout({
+  busy,
+  error,
+  onSave,
+  onRetry,
+}: {
+  busy: boolean
+  error: string | null
+  onSave: () => void
+  onRetry: () => void
+}) {
+  const ref = useDialog()
+  const { t } = useContent()
+  return (
+    <dialog
+      ref={ref}
+      className="modal checkout-modal"
+      aria-labelledby="unsaved-title"
+      aria-describedby="unsaved-risk"
+      onCancel={(event) => event.preventDefault()}
+    >
+      <h2 id="unsaved-title">{t('checkout.notSaved')}</h2>
+      <p role="alert" id="unsaved-risk">
+        {t('checkout.lossRisk')}
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="modal-actions">
+        <button className="secondary-button" type="button" disabled={busy} onClick={onSave}>
+          {t('checkout.retrySave')}
+        </button>
+        <button className="primary-button" type="button" disabled={busy} onClick={onRetry}>
+          {t('checkout.retrySale')}
+        </button>
+      </div>
+    </dialog>
   )
 }

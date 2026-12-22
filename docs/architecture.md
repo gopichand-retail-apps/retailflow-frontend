@@ -394,3 +394,7 @@ verified. The current API is local-only and uses synthetic records.
 Start with [README.md](../README.md) and this guide. The companion repository is [retailflow-backend](https://github.com/gopichand-retail-apps/retailflow-backend); clone the pair as siblings when using the existing local integration/model contract. This guide is inside the current repository and does not depend on a parent-folder architecture file to exist.
 
 Update this guide when owned source, routes, persistence, identity, UI states, egress, or deployment behavior changes. Coordinate public contract changes with the companion repository and tests. Preserve existing data, run isolated checks with synthetic records, record failures, and review release and infrastructure changes before publication.
+
+## Unsaved cash checkout
+
+Queue writes happened after the basket was cleared. Confirm local persistence first. On failure, retain the sale and key in memory with a blocking warning and separate save and network retries. Closing an unsaved tab can still lose that checkout.

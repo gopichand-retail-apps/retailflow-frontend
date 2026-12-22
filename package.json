@@ -10,6 +10,7 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"e2e/**/*.ts\" \"*.ts\" \"eslint.config.js\" \"tsconfig*.json\" \"package.json\"",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
+    "test:acceptance": "playwright test --config playwright.acceptance.config.mjs",
     "test:e2e": "playwright test"
   },
   "overrides": {

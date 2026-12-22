@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CheckoutPriceChanged, type CheckoutQuote } from './api'
+import { CheckoutPriceChanged, type CheckoutQuote, type CheckoutRequest } from './api'
 import { useContent } from './content-context'
 import { dataStringAt } from './content-utils'
 import { calculateCartTotals, type CartEntry } from './domain/money'
@@ -55,6 +55,15 @@ export function useCheckoutPrice(input: {
 
   return {
     displayedTotalMinor,
+    prepareSale(tenders: CheckoutRequest['tenders'], keyFor: (fingerprint: string) => string) {
+      const payload: CheckoutRequest = {
+        items: entries.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+        discountBasisPoints,
+        quotedTotalMinor: displayedTotalMinor,
+        tenders,
+      }
+      return { payload, idempotencyKey: keyFor(JSON.stringify(payload)), createdAt: new Date().toISOString() }
+    },
     review,
     reviewConflict,
     accept: () => setPrice((previous) => previous && { ...previous, accepted: true }),

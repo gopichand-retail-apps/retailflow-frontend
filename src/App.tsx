@@ -8,6 +8,7 @@ import { LoginScreen } from './components/LoginScreen'
 import { formatStoreDate } from './date-utils'
 import {
   DialogLayer,
+  UnsavedCheckout,
   NoticeBanner,
   PendingBanner,
   SidebarNavigation,
@@ -20,6 +21,7 @@ import { errorMessage } from './error-message'
 import { useDemoSession } from './use-demo-session'
 import { useCheckoutPrice } from './use-checkout-price'
 import { useStoreData } from './use-store-data'
+import type { PendingCheckout } from './domain/pending-queue'
 import { useDraftQueue } from './use-draft-queue'
 import { useWriteIntent } from './use-write-intent'
 import { isMock } from './config'
@@ -36,6 +38,7 @@ export default function App() {
   const [discountBasisPoints, setDiscountBasisPoints] = useState(0)
   const storeName = dataString(model, 'store.name')
   const [busy, setBusy] = useState(false)
+  const [unsaved, setUnsaved] = useState<Omit<PendingCheckout, 'owner'> | null>(null)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
   const [returningSale, setReturningSale] = useState<SaleDetail | null>(null)
@@ -111,12 +114,9 @@ export default function App() {
     try {
       await api.logout()
     } finally {
-      // Unconfirmed keys belong to this operator's session. Saved drafts stay with their owner.
-      checkoutIntent.discard()
+      resetCheckout()
       returnIntent.discard()
-      checkoutPrice.clear()
       setUser(null)
-      setBasket({})
       setSelectedSale(null)
       setView('checkout')
     }
@@ -157,52 +157,55 @@ export default function App() {
     })
   }
 
+  function resetCheckout() {
+    setUnsaved(null)
+    checkoutIntent.discard()
+    checkoutPrice.clear()
+    setBasket({})
+    setDiscountBasisPoints(0)
+    setCheckoutOpen(false)
+  }
+
+  function saveCashDraft(draft: Omit<PendingCheckout, 'owner'>) {
+    if (!drafts.save(draft)) {
+      if (unsaved) setCheckoutError(t('notice.offlineQueueSave'))
+      setUnsaved(draft)
+      return
+    }
+    resetCheckout()
+    setNotice(t('notice.pendingDraft'))
+  }
+
   async function completeCheckout(tenders: CheckoutRequest['tenders']): Promise<void> {
     if (!user || checkoutPrice.review || busy) return
     setBusy(true)
     setCheckoutError(null)
-    const payload: CheckoutRequest = {
-      items: cartEntries.map(({ product, quantity }) => ({ productId: product.id, quantity })),
-      discountBasisPoints,
-      quotedTotalMinor: checkoutPrice.displayedTotalMinor,
-      tenders,
-    }
-    // Created when the cashier confirms; reused for every retry of this exact payload.
-    const idempotencyKey = checkoutIntent.keyFor(JSON.stringify(payload))
+    const draft = unsaved ?? checkoutPrice.prepareSale(tenders, checkoutIntent.keyFor)
+    const cashTender = draft.payload.tenders.every((tender) => tender.kind === 'cash')
     try {
-      if (!navigator.onLine && tenders.every((tender) => tender.kind === 'cash')) {
+      if (!navigator.onLine && cashTender) {
         throw new TypeError('NETWORK_UNAVAILABLE')
       }
-      const result = await api.createSale(payload, idempotencyKey)
-      checkoutIntent.discard()
-      checkoutPrice.clear()
+      const result = await api.createSale(draft.payload, draft.idempotencyKey)
+      resetCheckout()
       setSales((current) => [result.sale, ...current.filter((sale) => sale.id !== result.sale.id)])
       setOverview((current) => ({
         ...current,
         salesToday: current.salesToday + 1,
         grossMinor: current.grossMinor + result.sale.totalMinor,
       }))
-      setBasket({})
-      setDiscountBasisPoints(0)
-      setCheckoutOpen(false)
       setSelectedSale(result.sale)
       setView('sales')
       setNotice(result.duplicate ? t('notice.duplicateSale') : t('notice.saleRecorded'))
       if (!result.duplicate) setReceipt(result.sale)
       refresh()
     } catch (error) {
-      const cashTender = tenders.every((tender) => tender.kind === 'cash')
       if (checkoutPrice.reviewConflict(error)) {
+        // A rejected price cannot post. Require explicit review before starting a revised sale.
+        setUnsaved(null)
         checkoutIntent.failed(error)
       } else if (cashTender && (!navigator.onLine || error instanceof TypeError)) {
-        // The key moves into the draft, which is bound to this operator and store.
-        drafts.save({ idempotencyKey, createdAt: new Date().toISOString(), payload })
-        checkoutIntent.discard()
-        checkoutPrice.clear()
-        setBasket({})
-        setDiscountBasisPoints(0)
-        setCheckoutOpen(false)
-        setNotice(t('notice.pendingDraft'))
+        saveCashDraft(draft)
       } else {
         checkoutIntent.failed(error)
         setCheckoutError(errorMessage(error, t, model.messages))
@@ -274,8 +277,7 @@ export default function App() {
 
   function setAsideDrafts(): void {
     if (!window.confirm(t('confirm.setAsideDrafts'))) return
-    drafts.setAside()
-    setNotice(t('notice.draftsSetAside'))
+    setNotice(t(drafts.setAside() ? 'notice.draftsSetAside' : 'notice.offlineQueueSave'))
   }
 
   function closeReturn(): void {
@@ -358,8 +360,16 @@ export default function App() {
         />
         <StoreFooter />
       </main>
+      {unsaved && (
+        <UnsavedCheckout
+          busy={busy}
+          error={checkoutError}
+          onSave={() => saveCashDraft(unsaved)}
+          onRetry={() => void completeCheckout(unsaved.payload.tenders)}
+        />
+      )}
       <DialogLayer
-        checkoutOpen={checkoutOpen}
+        checkoutOpen={checkoutOpen && !unsaved}
         checkoutError={checkoutError}
         checkoutAwaiting={checkoutIntent.awaiting}
         returnAwaiting={returnIntent.awaiting}

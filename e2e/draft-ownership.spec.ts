@@ -30,7 +30,8 @@ test('a lost checkout reply stays with its cashier and replays to the same recei
   const recordedReceipts = new Set<string>()
   await page.route('**/api/v1/sales', async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
-    const response = await route.fetch()
+    const response = await route.fetch({ maxRetries: 0 })
+    expect(response.ok()).toBe(true)
     const body = (await response.json()) as { sale: { receiptNumber: string } }
     recordedReceipts.add(body.sale.receiptNumber)
     await route.abort('connectionreset')
@@ -172,3 +173,61 @@ test('draft, review and awaiting states fit 320 to 1280 px and work from the key
     await page.screenshot({ path: info.outputPath(`awaiting-${width}.png`) })
   }
 })
+
+for (const recovery of ['storage', 'network', 'lost reply']) {
+  test('quota failure keeps the original checkout for ' + recovery, async ({ page }) => {
+    await page.goto('/')
+    await signIn(page, /Cashier/)
+    await scanCoffee(page)
+    const sales = async () =>
+      ((await (await page.request.get(apiBase + '/api/v1/sales')).json()).sales as unknown[]).length
+    const before = await sales()
+    const keys: string[] = []
+    let down = true
+    await page.evaluate((key) => {
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function (k, v) {
+        if (k === key && v !== '[]' && !sessionStorage.getItem('space'))
+          throw new DOMException('Quota', 'QuotaExceededError')
+        original.call(this, k, v)
+      }
+    }, DRAFT_KEY)
+    await page.route('**/api/v1/sales', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
+      keys.push(route.request().headers()['idempotency-key'])
+      if (!down) return route.continue()
+      if (recovery === 'lost reply') expect((await route.fetch({ maxRetries: 0 })).ok()).toBe(true)
+      return route.abort()
+    })
+    await page.getByRole('button', { name: 'Continue to tender' }).click()
+    await page.getByRole('button', { name: 'Complete sale', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Cash checkout not saved' })
+    await expect(dialog.getByText(/Closing it will lose/)).toBeVisible()
+    await expect(page.locator('.cart-line')).toHaveCount(1)
+    await expect(page.locator('.pending-banner,.receipt-modal')).toHaveCount(0)
+    await expect(page.getByText(/Draft saved on this register/)).toHaveCount(0)
+    expect(await page.evaluate((key) => localStorage.getItem(key) ?? '[]', DRAFT_KEY)).toBe('[]')
+    await page.keyboard.press('Escape')
+    for (const width of [1280, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 })
+      expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    }
+    if (recovery === 'storage') {
+      await page.evaluate(() => sessionStorage.setItem('space', 'yes'))
+      await dialog.getByRole('button', { name: 'Retry saving draft' }).press('Enter')
+      await expect(page.locator('.notice-bar')).toContainText('Offline draft needs review')
+      await page.reload()
+      await expect(page.locator('.notice-bar')).toContainText('Offline draft needs review')
+      down = false
+      await page.getByRole('button', { name: 'Retry sync' }).press('Enter')
+      await expect(page.locator('.pending-banner')).toHaveCount(0)
+    } else {
+      down = false
+      await dialog.getByRole('button', { name: 'Retry sale' }).press('Enter')
+      await expect(dialog).toHaveCount(0)
+    }
+    expect(new Set(keys).size).toBe(1)
+    expect(keys.length).toBeGreaterThan(1)
+    expect(await sales()).toBe(before + 1)
+  })
+}
