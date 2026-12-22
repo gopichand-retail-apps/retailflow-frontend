@@ -149,3 +149,32 @@ describe('draft ownership on a shared register', () => {
     expect(storedQueue()[1]).toMatchObject({ owner: cashierOwner })
   })
 })
+
+it('retains the cash sale and its original key if storage is full', async () => {
+  prepareHarness()
+  try {
+    seedQueue([legacyDraft])
+    const user = await signIn('cashier')
+    const original = Storage.prototype.setItem
+    const quota = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === STORAGE_KEY && value !== '[]') throw new DOMException('Quota', 'QuotaExceededError')
+      original.call(this, key, value)
+    })
+    vi.mocked(api.createSale)
+      .mockRejectedValueOnce(new TypeError('Offline'))
+      .mockResolvedValueOnce({ sale, duplicate: false })
+    await openTender(user)
+    await user.click(screen.getByRole('button', { name: 'Complete sale' }))
+    expect(await screen.findByText(/Closing it will lose/)).toBeTruthy()
+    expect(screen.queryByText('1 offline cash draft')).toBeNull()
+    expect(storedQueue()).toEqual([legacyDraft])
+    expect(document.querySelectorAll('.cart-line')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Retry sale' }))
+    await waitFor(() => expect(screen.queryByText(/Closing it will lose/)).toBeNull())
+    expect(vi.mocked(api.createSale).mock.calls[1]).toEqual(vi.mocked(api.createSale).mock.calls[0])
+    expect(storedQueue()).toEqual([legacyDraft])
+    quota.mockRestore()
+  } finally {
+    resetHarness()
+  }
+})

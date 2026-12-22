@@ -13,7 +13,9 @@ if (frontendPort === apiPort) {
 
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: true,
+  // All cases share one in-memory register. Concurrent sales invalidate receipt counts.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: 'list',

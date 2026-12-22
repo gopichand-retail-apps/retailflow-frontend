@@ -27,8 +27,8 @@ export interface RegisterDrafts {
   review: ReviewDraft[]
   /** True while the server has not yet confirmed the draft being synced. */
   syncing: boolean
-  save: (draft: Omit<PendingCheckout, 'owner'>) => void
-  setAside: () => void
+  save: (draft: Omit<PendingCheckout, 'owner'>) => boolean
+  setAside: () => boolean
   retry: () => void
 }
 
@@ -53,9 +53,11 @@ export function useDraftQueue(user: DemoUser | null, online: boolean, events: Dr
     eventsRef.current = events
   })
 
-  useEffect(() => {
-    if (!saveDraftQueue(queue)) eventsRef.current.onSaveFailed()
-  }, [queue])
+  function persist(next: ReturnType<typeof loadDraftQueue>) {
+    if (!saveDraftQueue(next)) return false
+    setQueue(next)
+    return true
+  }
 
   useEffect(() => {
     // Another tab on this register changed the queue: adopt it so this tab's next save cannot drop those drafts.
@@ -74,8 +76,8 @@ export function useDraftQueue(user: DemoUser | null, online: boolean, events: Dr
       .createSale(firstDraft.payload, firstDraft.idempotencyKey)
       .then(({ sale }) => {
         if (!active) return
-        setQueue((current) => removeDraft(current, firstDraft))
         eventsRef.current.onSynced(sale)
+        if (!persist(removeDraft(loadDraftQueue(), firstDraft))) eventsRef.current.onSaveFailed()
       })
       .catch((error: unknown) => {
         if (active) eventsRef.current.onSyncFailed(error)
@@ -94,10 +96,10 @@ export function useDraftQueue(user: DemoUser | null, online: boolean, events: Dr
     review: user && user.role !== 'cashier' ? reviewDrafts(queue, user.storeId) : [],
     syncing: syncingKey !== null && syncingKey === firstDraft?.idempotencyKey,
     save: (draft) => {
-      if (owner) setQueue((current) => addDraft(current, { ...draft, owner }))
+      return !!owner && persist(addDraft(loadDraftQueue(), { ...draft, owner }))
     },
     setAside: () => {
-      if (owner) setQueue((current) => setAsideDrafts(current, owner))
+      return !!owner && persist(setAsideDrafts(loadDraftQueue(), owner))
     },
     retry: () => setRetryVersion((version) => version + 1),
   }

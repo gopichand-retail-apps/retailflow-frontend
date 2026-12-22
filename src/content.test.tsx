@@ -1,8 +1,10 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import bundledModel from '../public/retailflow-model.json'
+import bundledModule from 'virtual:retailflow-content'
 import { ContentProvider } from './content'
 import { useContent } from './content-context'
-import type { ContentModel, Translate } from './content-schema'
+import { contentModelSchema, type ContentModel, type Translate } from './content-schema'
 
 function makeModel(locale: string, title: string, description: string, heading: string): ContentModel {
   return {
@@ -10,17 +12,18 @@ function makeModel(locale: string, title: string, description: string, heading: 
     appId: 'retailflow',
     locale,
     messages: {
+      ...bundledModel.messages,
       'meta.title': title,
       'meta.description': description,
-      'screen.heading': heading,
+      'login.access': heading,
     },
-    data: {},
+    data: bundledModel.data,
   }
 }
 
 function ContentProbe() {
   const { t } = useContent()
-  return <h1>{t('screen.heading')}</h1>
+  return <h1>{t('login.access')}</h1>
 }
 
 describe('RetailFlow content model', () => {
@@ -81,7 +84,7 @@ describe('RetailFlow content model', () => {
     function TranslationCapture() {
       const { t } = useContent()
       translate = t
-      return <h1>{t('screen.heading')}</h1>
+      return <h1>{t('login.access')}</h1>
     }
 
     document.querySelector('meta[name="description"]')?.remove()
@@ -119,7 +122,7 @@ describe('RetailFlow content model', () => {
       'missing description',
       { ...makeModel('en-US', 'Title', 'Description', 'Heading'), messages: { 'meta.title': 'Title' } },
     ],
-  ])('fails closed for a content model with %s', async (_caseName, payload) => {
+  ])('shows bundled content for a network model with %s', async (_caseName, payload) => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -134,8 +137,38 @@ describe('RetailFlow content model', () => {
       </ContentProvider>,
     )
 
-    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(await screen.findByText('Using the bundled register content.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Local test access' })).toBeTruthy()
     expect(screen.queryByText('Store operations')).toBeNull()
+  })
+
+  it('validates the content shipped in the bundle', () => {
+    expect(contentModelSchema.parse(bundledModule)).toEqual(bundledModel)
+  })
+
+  it.each([
+    ['HTTP 500', () => Promise.resolve(new Response(null, { status: 500 }))],
+    ['invalid JSON', () => Promise.resolve(new Response('{invalid'))],
+    ['network error', () => Promise.reject(new TypeError('Network unavailable'))],
+  ])('recovers from %s and replaces the bundled model on Retry', async (_name, fail) => {
+    const fresh = makeModel('en-US', 'Recovered title', 'Recovered description', 'Fresh register content')
+    const fetchModel = vi.fn<typeof fetch>().mockImplementationOnce(fail).mockResolvedValueOnce(Response.json(fresh))
+    vi.stubGlobal('fetch', fetchModel)
+
+    render(
+      <ContentProvider appId="retailflow" modelUrl="/retailflow-model.json">
+        <ContentProbe />
+      </ContentProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: 'Local test access' })).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('Using the bundled register content.')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByRole('heading', { name: 'Fresh register content' })).toBeTruthy()
+    expect(screen.queryByText('Using the bundled register content.')).toBeNull()
+    expect(document.title).toBe('Recovered title')
+    expect(fetchModel).toHaveBeenCalledTimes(2)
+    expect(fetchModel.mock.calls.every(([, options]) => options?.cache === 'no-store')).toBe(true)
   })
 
   it('does not show an error state after an aborted content request', async () => {

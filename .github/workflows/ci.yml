@@ -59,6 +59,9 @@ jobs:
           VITE_IS_MOCK: 'false'
         run: npm run test:e2e
 
+      - name: Check checkout recovery, keyboard layout and receipt printing
+        run: npm run test:acceptance
+
       - name: Build
         run: npm run build
 

@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config'
+import { bundleRetailFlowContent } from './content-model-plugin.ts'
 
 export default defineConfig({
+  plugins: [bundleRetailFlowContent()],
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],

@@ -136,13 +136,14 @@ describe('RetailFlow app recovery workflows', () => {
   })
 
   it('waits for session restoration before showing the workspace', async () => {
+    // Create the pending request before rendering. The app asks for the session from a mount effect that can run
+    // after the first paint, so a resolver captured inside the mock would still be unassigned when this test
+    // resolves it, and the workspace would never open.
     let resolveSession: (value: { user: DemoUser }) => void = () => {}
-    vi.mocked(api.me).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveSession = resolve
-        }),
-    )
+    const session = new Promise<{ user: DemoUser }>((resolve) => {
+      resolveSession = resolve
+    })
+    vi.mocked(api.me).mockReturnValue(session)
     renderApp()
 
     expect(await screen.findByText('Opening store workspace…')).toBeTruthy()
@@ -171,7 +172,7 @@ describe('RetailFlow app recovery workflows', () => {
     vi.mocked(api.createSale).mockRejectedValueOnce(new ApiFailure('CHECKOUT_REJECTED', 409))
     const user = await signInAs('cashier')
 
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await screen.findByRole('dialog', { name: 'Choose tender' }, { timeout: 5000 })
     await user.selectOptions(screen.getByLabelText('Tender method'), 'sandbox')
@@ -185,7 +186,7 @@ describe('RetailFlow app recovery workflows', () => {
     vi.mocked(api.createSale).mockResolvedValueOnce({ sale, duplicate: true })
     const user = await signInAs('cashier')
 
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await user.click(await screen.findByRole('button', { name: 'Complete sale' }))
 
@@ -201,7 +202,7 @@ describe('RetailFlow app recovery workflows', () => {
       .mockResolvedValueOnce({ sale, duplicate: false })
     const user = await signInAs('cashier')
 
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await user.click(await screen.findByRole('button', { name: 'Save cash draft' }))
     expect(await screen.findByText('1 offline cash draft')).toBeTruthy()
@@ -225,7 +226,7 @@ describe('RetailFlow app recovery workflows', () => {
   it('requires confirmation before setting aside pending cash drafts, and never deletes them', async () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
     const user = await signInAs('cashier')
-    await user.click(screen.getByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
+    await user.click(await screen.findByRole('button', { name: 'Add Daybreak Coffee Beans to basket' }))
     await user.click(screen.getByRole('button', { name: /Continue to tender/ }))
     await user.click(await screen.findByRole('button', { name: 'Save cash draft' }))
     expect(await screen.findByText('1 offline cash draft')).toBeTruthy()

@@ -1,10 +1,13 @@
 import { Barcode, Boxes, ChartColumn, Check, Cloud, CloudOff, LogOut, Receipt } from 'lucide-react'
-import type { CheckoutRequest, DemoUser, Overview, Product, SaleDetail, SaleSummary } from '../api'
+import type { CheckoutRequest, DemoUser, Overview, Product, ReturnRequest, SaleDetail, SaleSummary } from '../api'
 import { APP_VERSION } from '../app-version'
 import { useContent } from '../content-context'
 import { dataString } from '../content-utils'
 import { CartPanel } from './CartPanel'
-import { CheckoutDialog, ReceiptDialog, ReturnDialog } from './Dialogs'
+import { ReceiptDialog, ReturnDialog } from './Dialogs'
+import { useDialog } from './use-dialog'
+import { CheckoutDialog } from './CheckoutDialog'
+import type { PriceReview } from '../use-checkout-price'
 import { ProductCatalog } from './ProductCatalog'
 import { InventoryView, SalesView, SettingsView } from './StoreViews'
 import type { CartEntry, CartTotals } from '../domain/money'
@@ -308,13 +311,12 @@ interface DialogLayerProps {
   returningSale: SaleDetail | null
   returnError: string | null
   onCloseCheckout: () => void
+  checkoutReview: PriceReview | null
+  onAcceptCheckoutPrice: () => void
   onCheckout: (tenders: CheckoutRequest['tenders']) => void
   onCloseReceipt: () => void
   onCloseReturn: () => void
-  onReturn: (
-    items: Array<{ saleLineId: string; quantity: number }>,
-    reason: 'customer_request' | 'damaged' | 'other',
-  ) => void
+  onReturn: (items: ReturnRequest['items'], reason: ReturnRequest['reason']) => void
 }
 
 export function DialogLayer(props: DialogLayerProps) {
@@ -327,6 +329,8 @@ export function DialogLayer(props: DialogLayerProps) {
           online={props.online}
           error={props.checkoutError}
           awaiting={props.checkoutAwaiting}
+          priceReview={props.checkoutReview}
+          onAcceptPrice={props.onAcceptCheckoutPrice}
           onClose={props.onCloseCheckout}
           onSubmit={props.onCheckout}
         />
@@ -343,5 +347,43 @@ export function DialogLayer(props: DialogLayerProps) {
         />
       )}
     </>
+  )
+}
+
+export function UnsavedCheckout({
+  busy,
+  error,
+  onSave,
+  onRetry,
+}: {
+  busy: boolean
+  error: string | null
+  onSave: () => void
+  onRetry: () => void
+}) {
+  const ref = useDialog()
+  const { t } = useContent()
+  return (
+    <dialog
+      ref={ref}
+      className="modal checkout-modal"
+      aria-labelledby="unsaved-title"
+      aria-describedby="unsaved-risk"
+      onCancel={(event) => event.preventDefault()}
+    >
+      <h2 id="unsaved-title">{t('checkout.notSaved')}</h2>
+      <p role="alert" id="unsaved-risk">
+        {t('checkout.lossRisk')}
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <div className="modal-actions">
+        <button className="secondary-button" type="button" disabled={busy} onClick={onSave}>
+          {t('checkout.retrySave')}
+        </button>
+        <button className="primary-button" type="button" disabled={busy} onClick={onRetry}>
+          {t('checkout.retrySale')}
+        </button>
+      </div>
+    </dialog>
   )
 }

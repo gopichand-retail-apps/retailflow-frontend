@@ -72,9 +72,17 @@ a sale until the server confirms it, and the sync reuses the draft's original
   after a network failure or server error reuses it and shows "awaiting
   confirmation"; changing the basket or the return, cancelling, or signing out
   discards it. Keys for online writes are kept in memory only.
+- If checkout prices change, the cashier reviews the server quote, accepts the
+  revised total, and confirms the tender separately with a new key.
+- Supervisors choose a disposition for each returned line. Only **Back to stock**
+  restores sellable units. The receipt detail shows the saved choice.
 
 Drafts are browser `localStorage` on a shared device, not a security boundary.
 The API independently refuses to replay a key for a different store or operator.
+
+If the register cannot load a valid content model, it uses the bundled copy
+and shows a **Retry** button. A successful retry updates the visible content
+and page metadata while keeping the register open.
 
 ## Checks
 
@@ -104,4 +112,4 @@ Production Vite assets do not contain the development proxy; requests use the co
 
 The configuration adds noindex, frame/content-type/referrer/permission protections and no-store for the active UI model. Headers and noindex do not provide access control. Keep preview deployment protection enabled and use synthetic data. Hosted routing, cookies, headers, and user workflows have **not** been verified; no deployment is performed.
 
-Known release gaps: Demo-role login is disabled by NODE_ENV=production. Production identity, store isolation, recovery, and hosting remain open. The baseline has formatting and Windows path-test failures.
+Known release gaps include production identity, broader store isolation verification, recovery, and hosting. Demo-role login is disabled by `NODE_ENV=production`.

@@ -138,11 +138,26 @@ export function SalesView({ sales, selectedSale, user, onSelect, onReturn }: Sal
               </div>
               {selectedSale.returns.map((item) => (
                 <div className="return-record" key={item.id}>
-                  <RotateCcw size={14} />
-                  {t('sales.refund', {
-                    amount: localizedMoney(item.refundMinor),
-                    reason: t(`return.reason.${item.reason}`),
-                  })}
+                  <RotateCcw size={14} aria-hidden="true" />
+                  <div>
+                    {t('sales.refund', {
+                      amount: localizedMoney(item.refundMinor),
+                      reason: t(`return.reason.${item.reason}`),
+                    })}
+                    {item.items?.map((line) => {
+                      const sold = selectedSale.lines.find(({ id }) => id === line.saleLineId)
+                      if (!sold) return null
+                      return (
+                        <div key={`${line.saleLineId}:${line.disposition}`}>
+                          {t('return.dispositionSummary', {
+                            name: dataStringAt(model, 'productLabels', sold.sku, 'name'),
+                            quantity: line.quantity,
+                            disposition: t(`return.disposition.${line.disposition}`),
+                          })}
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               ))}
               {canReturn && selectedSale.status !== 'returned' && (

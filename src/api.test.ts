@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiFailure, type DemoRole, type Product, type SaleDetail } from './api'
+import { api, ApiFailure, CheckoutPriceChanged, type DemoRole, type Product, type SaleDetail } from './api'
 
 const user = {
   id: 'user-cashier-01',
@@ -55,6 +55,17 @@ describe('RetailFlow API client', () => {
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('validates the revised quote before presenting a price-change response', async () => {
+    const totals = { subtotalMinor: 2000, discountMinor: 0, taxMinor: 165, totalMinor: 2165 }
+    const quote = { ...totals, lines: [{ ...totals, unitPriceMinor: 2000, quantity: 1 }] }
+    const payload = { items: [], tenders: [], discountBasisPoints: 0, quotedTotalMinor: 1992 }
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ code: 'PRICE_CHANGED', quote }, 409))
+      .mockResolvedValueOnce(jsonResponse({ code: 'PRICE_CHANGED', quote: { ...quote, lines: [] } }, 409))
+    await expect(api.createSale(payload, 'test-key-001')).rejects.toEqual(new CheckoutPriceChanged(quote))
+    await expect(api.createSale(payload, 'test-key-002')).rejects.toMatchObject({ code: 'REQUEST_FAILED', status: 409 })
+  })
 
   it('validates successful identity, catalog, sale, settings, and mutation responses', async () => {
     fetchMock

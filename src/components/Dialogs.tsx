@@ -1,187 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, CreditCard, Printer, RotateCcw, X } from 'lucide-react'
-import type { SaleDetail } from '../api.js'
+import { useState } from 'react'
+import { Check, Printer, RotateCcw, X } from 'lucide-react'
+import type { ReturnDisposition, ReturnRequest, SaleDetail } from '../api.js'
 import { useContent } from '../content-context'
 import { dataString, dataStringAt } from '../content-utils'
-import { formatMoneyInput, parseMoneyInput } from '../domain/money.js'
-
-type TenderKind = 'cash' | 'sandbox'
-
-function useDialog(onClose: () => void) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (!dialog) return
-    if (!dialog.open) dialog.showModal()
-  }, [])
-
-  return { dialogRef, onClose }
-}
-
-interface CheckoutDialogProps {
-  totalMinor: number
-  busy: boolean
-  online: boolean
-  error: string | null
-  /** The server may have recorded this sale; the next submit confirms it with the same key. */
-  awaiting?: boolean
-  onClose: () => void
-  onSubmit: (tenders: Array<{ kind: TenderKind; amountMinor: number }>) => void
-}
-
-function checkoutSubmitLabel(state: { busy: boolean; awaiting: boolean; online: boolean }): string {
-  if (state.busy) return 'checkout.recording'
-  if (state.awaiting) return 'checkout.confirmStatus'
-  return state.online ? 'checkout.completeSale' : 'checkout.saveDraft'
-}
-
-export function CheckoutDialog(props: CheckoutDialogProps) {
-  const { totalMinor, busy, online, error, awaiting = false, onClose, onSubmit } = props
-  const { model, t } = useContent()
-  const formatMoney = (amountMinor: number) =>
-    new Intl.NumberFormat(model.locale, {
-      style: 'currency',
-      currency: dataString(model, 'currency.code'),
-    }).format(amountMinor / 100)
-  const { dialogRef } = useDialog(onClose)
-  const [split, setSplit] = useState(false)
-  const [firstKind, setFirstKind] = useState<TenderKind>('cash')
-  const [secondKind, setSecondKind] = useState<TenderKind>('sandbox')
-  const [firstAmount, setFirstAmount] = useState(formatMoneyInput(totalMinor))
-  const firstMinor = parseMoneyInput(firstAmount)
-  const remainingMinor = firstMinor === null ? -1 : totalMinor - firstMinor
-
-  useEffect(() => setFirstAmount(formatMoneyInput(totalMinor)), [totalMinor])
-
-  function toggleSplit(): void {
-    setSplit((current) => {
-      const next = !current
-      if (next) setFirstAmount(formatMoneyInput(Math.floor(totalMinor / 2)))
-      return next
-    })
-  }
-
-  function submit(): void {
-    if (firstMinor === null || firstMinor < 1 || remainingMinor < (split ? 1 : 0)) return
-
-    const tenders = split
-      ? [
-          { kind: firstKind, amountMinor: firstMinor },
-          { kind: secondKind, amountMinor: remainingMinor },
-        ]
-      : [{ kind: firstKind, amountMinor: totalMinor }]
-    onSubmit(tenders)
-  }
-
-  return (
-    <dialog
-      className="modal checkout-modal"
-      ref={dialogRef}
-      aria-labelledby="tender-heading"
-      onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
-      <div className="modal-heading">
-        <div className="modal-icon">
-          <CreditCard size={19} aria-hidden="true" />
-        </div>
-        <div>
-          <div className="eyebrow">{t('checkout.eyebrow')}</div>
-          <h2 id="tender-heading">{t('checkout.title')}</h2>
-        </div>
-        <button className="icon-button modal-close" type="button" aria-label={t('checkout.close')} onClick={onClose}>
-          <X size={18} />
-        </button>
-      </div>
-      <div className="tender-total">
-        <span>{t('checkout.amountDue')}</span>
-        <strong>{formatMoney(totalMinor)}</strong>
-      </div>
-      <label className="field-label" htmlFor="tender-kind">
-        {t('checkout.method')}
-      </label>
-      <select
-        id="tender-kind"
-        value={firstKind}
-        disabled={awaiting}
-        onChange={(event) => setFirstKind(event.target.value as TenderKind)}
-      >
-        <option value="cash">{t('checkout.cash')}</option>
-        <option value="sandbox" disabled={!online}>
-          {t('checkout.sandboxTender')}
-        </option>
-      </select>
-
-      {split && (
-        <>
-          <label className="field-label" htmlFor="first-tender-amount">
-            {t('checkout.firstAmount')}
-          </label>
-          <div className="money-input-wrap">
-            <span>{dataString(model, 'currency.symbol')}</span>
-            <input
-              id="first-tender-amount"
-              inputMode="decimal"
-              value={firstAmount}
-              disabled={awaiting}
-              onChange={(event) => setFirstAmount(event.target.value)}
-              aria-describedby="split-remainder"
-            />
-          </div>
-          <label className="field-label" htmlFor="second-tender-kind">
-            {t('checkout.remainingBalance')}
-          </label>
-          <div className="split-remainder" id="split-remainder">
-            <select
-              id="second-tender-kind"
-              value={secondKind}
-              disabled={awaiting}
-              onChange={(event) => setSecondKind(event.target.value as TenderKind)}
-            >
-              <option value="cash">{t('checkout.cash')}</option>
-              <option value="sandbox" disabled={!online}>
-                {t('checkout.sandboxTender')}
-              </option>
-            </select>
-            <strong>{remainingMinor >= 0 ? formatMoney(remainingMinor) : t('checkout.adjustAmount')}</strong>
-          </div>
-        </>
-      )}
-
-      <button className="split-toggle" type="button" disabled={awaiting} onClick={toggleSplit}>
-        {split ? t('checkout.useOneTender') : t('checkout.splitTender')}
-      </button>
-      <p className="security-note">{online ? t('checkout.onlineSecurity') : t('checkout.offlineSecurity')}</p>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
-      {awaiting && (
-        <p className="awaiting-note" role="status">
-          {t('checkout.awaiting')}
-        </p>
-      )}
-      <div className="modal-actions">
-        <button className="secondary-button" type="button" onClick={onClose}>
-          {t('checkout.back')}
-        </button>
-        <button
-          className="primary-button"
-          type="button"
-          onClick={submit}
-          disabled={busy || firstMinor === null || firstMinor < 1 || remainingMinor < (split ? 1 : 0)}
-        >
-          {t(checkoutSubmitLabel({ busy, awaiting, online }))} <Check size={17} aria-hidden="true" />
-        </button>
-      </div>
-    </dialog>
-  )
-}
+import { useDialog } from './use-dialog'
 
 interface ReceiptDialogProps {
   sale: SaleDetail
@@ -195,7 +17,7 @@ export function ReceiptDialog({ sale, onClose }: ReceiptDialogProps) {
       style: 'currency',
       currency: dataString(model, 'currency.code'),
     }).format(amountMinor / 100)
-  const { dialogRef } = useDialog(onClose)
+  const dialogRef = useDialog()
 
   return (
     <dialog className="modal receipt-modal" ref={dialogRef} aria-labelledby="receipt-heading" onClose={onClose}>
@@ -278,10 +100,7 @@ interface ReturnDialogProps {
   /** The server may have recorded this return; the next submit confirms it with the same key. */
   awaiting?: boolean
   onClose: () => void
-  onSubmit: (
-    items: Array<{ saleLineId: string; quantity: number }>,
-    reason: 'customer_request' | 'damaged' | 'other',
-  ) => void
+  onSubmit: (items: ReturnRequest['items'], reason: ReturnRequest['reason']) => void
 }
 
 function returnSubmitLabel(busy: boolean, awaiting: boolean): string {
@@ -296,12 +115,18 @@ export function ReturnDialog({ sale, busy, error, awaiting = false, onClose, onS
       style: 'currency',
       currency: dataString(model, 'currency.code'),
     }).format(amountMinor / 100)
-  const { dialogRef } = useDialog(onClose)
+  const dialogRef = useDialog()
   const [quantities, setQuantities] = useState<Record<string, number>>({})
-  const [reason, setReason] = useState<'customer_request' | 'damaged' | 'other'>('customer_request')
+  const [reason, setReason] = useState<ReturnRequest['reason']>('customer_request')
+  const [dispositions, setDispositions] = useState<Partial<Record<string, ReturnDisposition>>>({})
+  const defaultDisposition = reason === 'damaged' ? 'damaged' : 'restock'
   const requestedItems = Object.entries(quantities)
     .filter(([, quantity]) => quantity > 0)
-    .map(([saleLineId, quantity]) => ({ saleLineId, quantity }))
+    .map(([saleLineId, quantity]) => ({
+      saleLineId,
+      quantity,
+      disposition: dispositions[saleLineId] ?? defaultDisposition,
+    }))
 
   return (
     <dialog className="modal return-modal" ref={dialogRef} aria-labelledby="return-heading" onClose={onClose}>
@@ -321,22 +146,21 @@ export function ReturnDialog({ sale, busy, error, awaiting = false, onClose, onS
       <div className="return-line-list">
         {sale.lines.map((line) => {
           const remaining = line.quantity - line.returnedQuantity
+          const name = dataStringAt(model, 'productLabels', line.sku, 'name')
           return (
-            <label className="return-line" key={line.id}>
+            <div className="return-line" key={line.id}>
               <span>
-                <strong>{dataStringAt(model, 'productLabels', line.sku, 'name')}</strong>
+                <strong>{name}</strong>
                 <small>{t('return.returnable', { count: remaining, amount: formatMoney(line.totalMinor) })}</small>
               </span>
               <input
-                aria-label={t('return.quantityLabel', {
-                  name: dataStringAt(model, 'productLabels', line.sku, 'name'),
-                })}
+                aria-label={t('return.quantityLabel', { name })}
                 type="number"
                 min={0}
                 max={remaining}
                 step={1}
                 value={quantities[line.id] ?? 0}
-                disabled={remaining === 0 || awaiting}
+                disabled={remaining === 0 || busy || awaiting}
                 onChange={(event) =>
                   setQuantities((current) => ({
                     ...current,
@@ -344,7 +168,19 @@ export function ReturnDialog({ sale, busy, error, awaiting = false, onClose, onS
                   }))
                 }
               />
-            </label>
+              <select
+                aria-label={t('return.dispositionLabel', { name })}
+                value={dispositions[line.id] ?? defaultDisposition}
+                disabled={remaining === 0 || busy || awaiting}
+                onChange={(event) => {
+                  const disposition = event.target.value as ReturnDisposition
+                  setDispositions((current) => ({ ...current, [line.id]: disposition }))
+                }}
+              >
+                <option value="restock">{t('return.disposition.restock')}</option>
+                <option value="damaged">{t('return.disposition.damaged')}</option>
+              </select>
+            </div>
           )
         })}
       </div>
@@ -354,7 +190,7 @@ export function ReturnDialog({ sale, busy, error, awaiting = false, onClose, onS
       <select
         id="return-reason"
         value={reason}
-        disabled={awaiting}
+        disabled={busy || awaiting}
         onChange={(event) => setReason(event.target.value as typeof reason)}
       >
         <option value="customer_request">{t('return.reason.customer_request')}</option>
